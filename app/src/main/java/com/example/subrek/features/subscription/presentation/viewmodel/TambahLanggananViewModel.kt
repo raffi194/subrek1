@@ -14,7 +14,9 @@ import javax.inject.Inject
 data class CatalogUiState(
     val catalogItems: List<CatalogItem> = emptyList(),
     val searchQuery: String = "",
-    val isSaveSuccess: Boolean = false
+    val isSaveSuccess: Boolean = false,
+    val isAddingApp: Boolean = false,
+    val addAppSuccess: Boolean = false
 )
 
 @HiltViewModel
@@ -153,31 +155,43 @@ class TambahLanggananViewModel @Inject constructor(
         imageUri: android.net.Uri?
     ) {
         viewModelScope.launch {
-            var remoteIconUrl: String? = null
+            _uiState.update { it.copy(isAddingApp = true) }
+            try {
+                var remoteIconUrl: String? = null
 
-            if (imageUri != null) {
-                try {
-                    remoteIconUrl = repository.uploadAppIconStorage(context, imageUri)
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                if (imageUri != null) {
+                    try {
+                        remoteIconUrl = repository.uploadAppIconStorage(context, imageUri)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                 }
-            }
 
-            val generatedId = UUID.randomUUID().toString()
+                val generatedId = UUID.randomUUID().toString()
 
-            // Panggil repository yang sudah kita modifikasi untuk langsung simpan ke Supabase
-            repository.insertCustomApp(
-                LocalAppEntity(
-                    id = generatedId,
-                    name = name,
-                    iconUrl = remoteIconUrl
+                // Panggil repository yang sudah kita modifikasi untuk langsung simpan ke Supabase
+                repository.insertCustomApp(
+                    LocalAppEntity(
+                        id = generatedId,
+                        name = name,
+                        iconUrl = remoteIconUrl
+                    )
                 )
-            )
 
-            // Opsional: Anda mungkin perlu memanggil fungsi fetch ulang dari Supabase
-            // di sini agar aplikasi yang baru ditambahkan langsung muncul di UI.
-            syncAndObserveCatalog()
+                _uiState.update { it.copy(addAppSuccess = true) }
+                
+                // Refresh catalog
+                syncAndObserveCatalog()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isAddingApp = false) }
+            }
         }
+    }
+
+    fun resetAddAppSuccess() {
+        _uiState.update { it.copy(addAppSuccess = false) }
     }
     
     fun resetSaveSuccess() { _uiState.update { it.copy(isSaveSuccess = false) } }

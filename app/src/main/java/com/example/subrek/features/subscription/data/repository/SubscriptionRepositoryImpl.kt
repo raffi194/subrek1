@@ -15,10 +15,12 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -213,7 +215,7 @@ class SubscriptionRepositoryImpl @Inject constructor(
                 categoryName = "Custom"
             )
             
-            supabaseClient.postgrest["user_apps"].insert(dto)
+            supabaseClient.postgrest["user_apps"].upsert(dto)
             
             // Simpan ke local juga agar langsung muncul tanpa nunggu sync
             subscriptionDao.insertApps(listOf(app))
@@ -351,24 +353,30 @@ class SubscriptionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun uploadAppIconStorage(context: android.content.Context, uri: android.net.Uri): String? {
-        return try {
-            val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
-            val userId = session?.user?.id ?: return null
-            
-            val fileName = "app_icon_${userId}_${System.currentTimeMillis()}.jpg"
-            val bucket = supabaseClient.storage["app-icons"]
-            
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return null
-            
-            bucket.upload(fileName, bytes) {
-                upsert = true
+        return withContext(Dispatchers.IO) {
+            try {
+                val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
+                val userId = session?.user?.id ?: return@withContext null
+                
+                // Menggunakan timestamp untuk nama file yang unik dan folder per user
+                val fileName = "${userId}/app_icon_${java.lang.System.currentTimeMillis()}.jpg"
+                val bucket = supabaseClient.storage["app-icons"]
+                
+                // Membaca bytes dari Uri
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: return@withContext null
+                
+                // Upload ke Supabase Storage
+                bucket.upload(fileName, bytes) {
+                    upsert = true
+                }
+                
+                // Mengambil URL publik
+                bucket.publicUrl(fileName)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
             }
-            
-            bucket.publicUrl(fileName)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
         }
     }
 

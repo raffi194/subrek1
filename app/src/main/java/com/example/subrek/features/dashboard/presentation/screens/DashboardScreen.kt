@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -402,11 +403,38 @@ fun SubscriptionItemRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(Slate900, shape = RoundedCornerShape(16.dp))
+            .clickable { onClick() }
             .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(0.6f)) {
+        // Icon Section
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Slate800),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!sub.iconUrl.isNullOrEmpty()) {
+                AsyncImage(
+                    model = sub.iconUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = sub.name.take(1).uppercase(),
+                    color = Blue500,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 sub.name,
                 fontWeight = FontWeight.Bold,
@@ -440,7 +468,7 @@ fun SubscriptionItemRow(
             }
         }
 
-        Column(modifier = Modifier.weight(0.4f), horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End) {
             val formattedPrice = NumberFormat
                 .getCurrencyInstance(Locale.forLanguageTag("id-ID"))
                 .format(sub.price)
@@ -488,10 +516,37 @@ fun SubscriptionHistoryItem(subscription: Subscription) {
                 shape = RoundedCornerShape(16.dp)
             )
             .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(0.6f)) {
+        // Icon Section (History)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Slate800),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!subscription.iconUrl.isNullOrEmpty()) {
+                AsyncImage(
+                    model = subscription.iconUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    alpha = 0.6f // Muted icon for history
+                )
+            } else {
+                Text(
+                    text = subscription.name.take(1).uppercase(),
+                    color = Slate400,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 subscription.name,
                 fontWeight = FontWeight.Bold,
@@ -512,7 +567,7 @@ fun SubscriptionHistoryItem(subscription: Subscription) {
                 )
             }
         }
-        Column(modifier = Modifier.weight(0.4f), horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End) {
             val formattedPrice = NumberFormat
                 .getCurrencyInstance(Locale.forLanguageTag("id-ID"))
                 .format(subscription.price)

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.subrek.features.subscription.domain.model.CatalogItem
 import com.example.subrek.features.subscription.presentation.viewmodel.TambahLanggananViewModel
 import java.time.LocalDate
@@ -56,6 +57,14 @@ fun TambahLanggananScreen(
             viewModel.resetSaveSuccess()
             selectedAppForForm = null
             onSuccessSave()
+        }
+    }
+
+    if (uiState.addAppSuccess) {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(800) // Beri jeda agar user bisa melihat feedback sukses
+            showAppDialog = false
+            viewModel.resetAddAppSuccess()
         }
     }
 
@@ -229,7 +238,7 @@ fun TambahLanggananScreen(
                 }
 
                 AlertDialog(
-                    onDismissRequest = { showAppDialog = false },
+                    onDismissRequest = { if (!uiState.isAddingApp) showAppDialog = false },
                     title = { Text("Tambah Aplikasi Baru", fontWeight = FontWeight.Bold) },
                     text = {
                         Column(
@@ -241,7 +250,7 @@ fun TambahLanggananScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { imagePickerLauncher.launch("image/*") }
+                                    .clickable(enabled = !uiState.isAddingApp) { imagePickerLauncher.launch("image/*") }
                                     .padding(vertical = 4.dp)
                             ) {
                                 Box(
@@ -252,7 +261,10 @@ fun TambahLanggananScreen(
                                 ) {
                                     if (selectedImageUri != null) {
                                         AsyncImage(
-                                            model = selectedImageUri,
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(selectedImageUri)
+                                                .crossfade(true)
+                                                .build(),
                                             contentDescription = "Preview Icon",
                                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                                         )
@@ -266,11 +278,11 @@ fun TambahLanggananScreen(
                                 }
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column {
-                                    Text("Icon Aplikasi Profile", fontWeight = FontWeight.SemiBold)
+                                    Text("Icon Aplikasi", fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        text = if (selectedImageUri != null) "Gambar terpilih (Klik untuk ganti)" else "Klik untuk upload file gambar",
+                                        text = if (selectedImageUri != null) "Gambar terpilih" else "Klik untuk upload",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = if (selectedImageUri != null) MaterialTheme.colorScheme.primary else Color.Gray
                                     )
                                 }
                             }
@@ -280,29 +292,43 @@ fun TambahLanggananScreen(
                                 value = appName,
                                 onValueChange = { appName = it },
                                 label = { Text("Nama Aplikasi *") },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !uiState.isAddingApp,
+                                singleLine = true
                             )
+                            
+                            if (uiState.isAddingApp) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Text("Sedang mengupload...", style = MaterialTheme.typography.labelSmall)
+                            } else if (uiState.addAppSuccess) {
+                                Text(
+                                    "Aplikasi berhasil disimpan!", 
+                                    color = Color(0xFF4CAF50), 
+                                    style = MaterialTheme.typography.labelSmall, 
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     },
                     confirmButton = {
                         Button(
+                            enabled = appName.trim().isNotBlank() && !uiState.isAddingApp,
                             onClick = {
-                                if (appName.isNotBlank()) {
-                                    // Memanggil fungsi baru yang HANYA menyimpan ke tabel user_apps di Supabase
-                                    viewModel.addNewAppToCatalogOnly(
-                                        context = context,
-                                        name = appName,
-                                        imageUri = selectedImageUri
-                                    )
-                                    showAppDialog = false
-                                }
+                                viewModel.addNewAppToCatalogOnly(
+                                    context = context,
+                                    name = appName.trim(),
+                                    imageUri = selectedImageUri
+                                )
                             }
                         ) {
                             Text("Simpan")
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showAppDialog = false }) { Text("Batal") }
+                        TextButton(
+                            enabled = !uiState.isAddingApp,
+                            onClick = { showAppDialog = false }
+                        ) { Text("Batal") }
                     }
                 )
             }
