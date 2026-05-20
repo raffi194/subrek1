@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.supabaseKt)
     implementation(libs.supabasePostgrest)
     implementation(libs.supabaseAuth)
+    implementation(libs.supabaseStorage)
     implementation(libs.ktor.client.android)
 
     // Testing

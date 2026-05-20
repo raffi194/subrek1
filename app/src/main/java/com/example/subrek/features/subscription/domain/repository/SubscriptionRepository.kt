@@ -83,5 +83,10 @@ interface SubscriptionRepository {
         iconUrl: String? = null
     )
 
-    suspend fun uploadAppIconStorage(uri: android.net.Uri): String?
+    suspend fun uploadAppIconStorage(context: android.content.Context, uri: android.net.Uri): String?
+
+    /**
+     * Menyinkronkan daftar aplikasi katalog (user_apps) dari remote ke lokal.
+     */
+    suspend fun syncUserAppsFromRemote(): Result<Unit>
 }

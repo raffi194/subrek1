@@ -26,7 +26,16 @@ class TambahLanggananViewModel @Inject constructor(
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
     init {
-        observeCatalogApps()
+        syncAndObserveCatalog()
+    }
+
+    private fun syncAndObserveCatalog() {
+        viewModelScope.launch {
+            // Trigger sync from remote to local room database
+            repository.syncUserAppsFromRemote()
+            
+            observeCatalogApps()
+        }
     }
 
     private fun observeCatalogApps() {
@@ -80,6 +89,7 @@ class TambahLanggananViewModel @Inject constructor(
     }
 
     fun addCustomAppWithDetails(
+        context: android.content.Context,
         name: String,
         price: Double,
         currency: String,
@@ -87,10 +97,11 @@ class TambahLanggananViewModel @Inject constructor(
         paymentMethod: String,
         nextPaymentDate: String
     ) {
-        addCustomAppWithImage(name, price, currency, billingCycle, paymentMethod, nextPaymentDate, null)
+        addCustomAppWithImage(context, name, price, currency, billingCycle, paymentMethod, nextPaymentDate, null)
     }
 
     fun addCustomAppWithImage(
+        context: android.content.Context,
         name: String,
         price: Double,
         currency: String,
@@ -104,7 +115,7 @@ class TambahLanggananViewModel @Inject constructor(
 
             if (imageUri != null) {
                 try {
-                    remoteIconUrl = repository.uploadAppIconStorage(imageUri)
+                    remoteIconUrl = repository.uploadAppIconStorage(context, imageUri)
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -133,6 +144,39 @@ class TambahLanggananViewModel @Inject constructor(
             )
 
             _uiState.update { it.copy(isSaveSuccess = true) }
+        }
+    }
+
+    fun addNewAppToCatalogOnly(
+        context: android.content.Context,
+        name: String,
+        imageUri: android.net.Uri?
+    ) {
+        viewModelScope.launch {
+            var remoteIconUrl: String? = null
+
+            if (imageUri != null) {
+                try {
+                    remoteIconUrl = repository.uploadAppIconStorage(context, imageUri)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+
+            val generatedId = UUID.randomUUID().toString()
+
+            // Panggil repository yang sudah kita modifikasi untuk langsung simpan ke Supabase
+            repository.insertCustomApp(
+                LocalAppEntity(
+                    id = generatedId,
+                    name = name,
+                    iconUrl = remoteIconUrl
+                )
+            )
+
+            // Opsional: Anda mungkin perlu memanggil fungsi fetch ulang dari Supabase
+            // di sini agar aplikasi yang baru ditambahkan langsung muncul di UI.
+            syncAndObserveCatalog()
         }
     }
     

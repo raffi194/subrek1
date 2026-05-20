@@ -33,16 +33,38 @@ class AuthViewModel @Inject constructor(
     val isUserLoggedIn: StateFlow<Boolean?> = _isUserLoggedIn.asStateFlow()
 
     init {
-        checkSession()
+        observeSession()
     }
 
-    private fun checkSession() {
+    private fun observeSession() {
+        viewModelScope.launch {
+            supabaseClient.auth.sessionStatus.collect { status ->
+                when (status) {
+                    is SessionStatus.Authenticated -> {
+                        _isUserLoggedIn.value = true
+                    }
+                    is SessionStatus.NotAuthenticated -> {
+                        _isUserLoggedIn.value = false
+                        if (_authState.value is AuthState.Authenticated) {
+                            _authState.value = AuthState.Idle
+                        }
+                    }
+                    else -> {
+                        _isUserLoggedIn.value = null
+                    }
+                }
+            }
+        }
+    }
+
+    fun logout() {
         viewModelScope.launch {
             try {
-                val currentSession = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
-                _isUserLoggedIn.value = currentSession != null
-            } catch (e: Exception) {
+                supabaseClient.auth.signOut()
+                _authState.value = AuthState.Idle
                 _isUserLoggedIn.value = false
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error(e.localizedMessage ?: "Logout Gagal")
             }
         }
     }

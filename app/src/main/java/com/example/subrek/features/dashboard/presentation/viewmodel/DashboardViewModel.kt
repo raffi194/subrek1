@@ -82,7 +82,9 @@ class DashboardViewModel @Inject constructor(
     // 🛠️ DIUBAH: Disederhanakan karena penyaringan kategori tidak diperlukan lagi
     private fun applyFilter() {
         val current = _uiState.value
-        _uiState.update { it.copy(subscriptionsList = current.rawSubscriptions) }
+        _uiState.update { it.copy(
+            subscriptionsList = current.rawSubscriptions.filter { it.status.name != "ENDED" }
+        ) }
     }
 
     fun deleteSubscription(subscriptionId: String) {

@@ -40,3 +40,20 @@ data class SubscriptionDto(
     @SerialName("icon_url")
     val iconUrl: String? = null //  Ditambahkan agar sinkron dengan kolom icon_url di DB
 )
+
+/**
+ * DTO untuk tabel user_apps di Supabase.
+ */
+@Serializable
+data class UserAppDto(
+    @SerialName("id")
+    val id: String,
+    @SerialName("user_id")
+    val userId: String,
+    @SerialName("name")
+    val name: String,
+    @SerialName("icon_url")
+    val iconUrl: String? = null,
+    @SerialName("category_name")
+    val categoryName: String = "Custom"
+)

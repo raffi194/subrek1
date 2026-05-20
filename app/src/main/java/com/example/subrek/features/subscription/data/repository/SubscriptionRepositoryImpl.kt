@@ -6,6 +6,7 @@ import com.example.subrek.features.subscription.data.mapper.toDomain
 import com.example.subrek.features.subscription.data.mapper.toDto
 import com.example.subrek.features.subscription.data.mapper.toEntity
 import com.example.subrek.features.subscription.data.remote.SubscriptionDto
+import com.example.subrek.features.subscription.data.remote.UserAppDto
 import com.example.subrek.features.subscription.domain.model.Subscription
 import com.example.subrek.features.subscription.domain.repository.SubscriptionRepository
 import io.github.jan.supabase.SupabaseClient
@@ -13,8 +14,10 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -197,26 +200,53 @@ class SubscriptionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun insertCustomApp(app: LocalAppEntity) {
-        subscriptionDao.insertCustomApp(app)
         try {
             val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
             val userId = session?.user?.id ?: return
 
-            supabaseClient.postgrest["user_apps"].upsert(
-                mapOf(
-                    "id" to app.id,
-                    "user_id" to userId,
-                    "name" to app.name,
-                    "icon_url" to app.iconUrl
-                )
+            // Simpan langsung ke tabel user_apps di Supabase menggunakan DTO agar konsisten dengan skema
+            val dto = UserAppDto(
+                id = app.id,
+                userId = userId,
+                name = app.name,
+                iconUrl = app.iconUrl,
+                categoryName = "Custom"
             )
+            
+            supabaseClient.postgrest["user_apps"].insert(dto)
+            
+            // Simpan ke local juga agar langsung muncul tanpa nunggu sync
+            subscriptionDao.insertApps(listOf(app))
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    override fun getCustomApps(): Flow<List<LocalAppEntity>> {
-        return subscriptionDao.getCustomApps()
+    override fun getCustomApps(): Flow<List<LocalAppEntity>> = flow {
+        try {
+            val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
+            val userId = session?.user?.id
+
+            val response = supabaseClient.postgrest["user_apps"]
+                .select(columns = Columns.ALL) {
+                    if (userId != null) {
+                        filter {
+                            eq("user_id", userId)
+                        }
+                    }
+                }
+            val remoteApps = response.decodeList<UserAppDto>()
+            emit(remoteApps.map { dto ->
+                LocalAppEntity(
+                    id = dto.id,
+                    name = dto.name,
+                    iconUrl = dto.iconUrl
+                )
+            })
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emit(emptyList())
+        }
     }
 
     override suspend fun saveSubscription(
@@ -320,14 +350,57 @@ class SubscriptionRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun uploadAppIconStorage(uri: android.net.Uri): String? {
+    override suspend fun uploadAppIconStorage(context: android.content.Context, uri: android.net.Uri): String? {
         return try {
             val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
             val userId = session?.user?.id ?: return null
-            "https://placeholder.co/100"
+            
+            val fileName = "app_icon_${userId}_${System.currentTimeMillis()}.jpg"
+            val bucket = supabaseClient.storage["app-icons"]
+            
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: return null
+            
+            bucket.upload(fileName, bytes) {
+                upsert = true
+            }
+            
+            bucket.publicUrl(fileName)
         } catch (e: Exception) {
             e.printStackTrace()
             null
+        }
+    }
+
+    override suspend fun syncUserAppsFromRemote(): Result<Unit> {
+        return try {
+            val session = (supabaseClient.auth.sessionStatus.value as? SessionStatus.Authenticated)?.session
+            val userId = session?.user?.id ?: return Result.failure(Exception("User not authenticated"))
+
+            val response = supabaseClient.postgrest["user_apps"]
+                .select(columns = Columns.ALL) {
+                    filter {
+                        eq("user_id", userId)
+                    }
+                }
+            val remoteApps = response.decodeList<UserAppDto>()
+            
+            // Map remote user_apps to local entities
+            val entities = remoteApps.map { dto ->
+                LocalAppEntity(
+                    id = dto.id,
+                    name = dto.name,
+                    iconUrl = dto.iconUrl
+                )
+            }
+            
+            // Simpan ke Room (pastikan DAO memiliki method insertApps)
+            subscriptionDao.insertApps(entities)
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Result.failure(e)
         }
     }
 }

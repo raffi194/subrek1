@@ -160,7 +160,31 @@ fun TambahLanggananScreen(
                             }
                         }
 
-                        OutlinedTextField(value = startDateInput, onValueChange = { startDateInput = it }, label = { Text("Tanggal Mulai Penagihan (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                        // Input Tanggal dengan DatePicker
+                        OutlinedTextField(
+                            value = startDateInput,
+                            onValueChange = { },
+                            readOnly = true,
+                            label = { Text("Tanggal Mulai Penagihan") },
+                            trailingIcon = {
+                                IconButton(onClick = {
+                                    val calendar = Calendar.getInstance()
+                                    DatePickerDialog(
+                                        context,
+                                        { _, year, month, dayOfMonth ->
+                                            val formattedDate = String.format("%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                                            startDateInput = formattedDate
+                                        },
+                                        calendar.get(Calendar.YEAR),
+                                        calendar.get(Calendar.MONTH),
+                                        calendar.get(Calendar.DAY_OF_MONTH)
+                                    ).show()
+                                }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = "Pilih Tanggal")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Layanan Free Trial", fontWeight = FontWeight.Medium)
@@ -196,13 +220,6 @@ fun TambahLanggananScreen(
             // =========================================================================
             if (showAppDialog) {
                 var appName by remember { mutableStateOf("") }
-                var appPrice by remember { mutableStateOf("") }
-                var appCurrency by remember { mutableStateOf("IDR") }
-                var appCycle by remember { mutableStateOf("MONTHLY") }
-                var appPaymentMethod by remember { mutableStateOf("E-Wallet") }
-                var appDate by remember { mutableStateOf("2026-05-19") }
-                var isAppCycleExpanded by remember { mutableStateOf(false) }
-
                 var selectedImageUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
                 val imagePickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -210,19 +227,6 @@ fun TambahLanggananScreen(
                 ) { uri: android.net.Uri? ->
                     selectedImageUri = uri
                 }
-
-                // 🛠️ PERBAIKAN: Integrasi Native DatePickerDialog untuk Form Kustom Dialog
-                val calendar = Calendar.getInstance()
-                val datePickerDialog = DatePickerDialog(
-                    context,
-                    { _, year, month, dayOfMonth ->
-                        val selectedDate = LocalDate.of(year, month + 1, dayOfMonth)
-                        appDate = selectedDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-                    },
-                    calendar.get(Calendar.YEAR),
-                    calendar.get(Calendar.MONTH),
-                    calendar.get(Calendar.DAY_OF_MONTH)
-                )
 
                 AlertDialog(
                     onDismissRequest = { showAppDialog = false },
@@ -232,6 +236,7 @@ fun TambahLanggananScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            // Bagian Upload Icon App
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -270,94 +275,23 @@ fun TambahLanggananScreen(
                                 }
                             }
 
+                            // Bagian Input Nama App
                             OutlinedTextField(
                                 value = appName,
                                 onValueChange = { appName = it },
                                 label = { Text("Nama Aplikasi *") },
                                 modifier = Modifier.fillMaxWidth()
                             )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = appCurrency,
-                                    onValueChange = { appCurrency = it },
-                                    label = { Text("Valuta") },
-                                    modifier = Modifier.weight(0.3f)
-                                )
-                                OutlinedTextField(
-                                    value = appPrice,
-                                    onValueChange = { appPrice = it },
-                                    label = { Text("Biaya *") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(0.7f)
-                                )
-                            }
-
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                ExposedDropdownMenuBox(
-                                    expanded = isAppCycleExpanded,
-                                    onExpandedChange = { isAppCycleExpanded = !isAppCycleExpanded }
-                                ) {
-                                    OutlinedTextField(
-                                        value = appCycle,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("Siklus Penagihan *") },
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isAppCycleExpanded) },
-                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = isAppCycleExpanded,
-                                        onDismissRequest = { isAppCycleExpanded = false }
-                                    ) {
-                                        listOf("MONTHLY", "YEARLY").forEach { opt ->
-                                            DropdownMenuItem(
-                                                text = { Text(opt) },
-                                                onClick = { appCycle = opt; isAppCycleExpanded = false }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            OutlinedTextField(
-                                value = appPaymentMethod,
-                                onValueChange = { appPaymentMethod = it },
-                                label = { Text("Metode Pembayaran *") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            // 🛠️ PERBAIKAN: Mengubah input manual tanggal menjadi visual dialog picker
-                            OutlinedTextField(
-                                value = appDate,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Tanggal Mulai Penagihan *") },
-                                trailingIcon = {
-                                    IconButton(onClick = { datePickerDialog.show() }) {
-                                        Icon(imageVector = Icons.Default.DateRange, contentDescription = "Pilih Tanggal")
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().clickable { datePickerDialog.show() }
-                            )
                         }
                     },
                     confirmButton = {
                         Button(
                             onClick = {
-                                if (appName.isNotBlank() && appPrice.isNotBlank()) {
-                                    val cleanPrice = appPrice.replace(",", ".").toDoubleOrNull() ?: 0.0
-
-                                    viewModel.addCustomAppWithImage(
+                                if (appName.isNotBlank()) {
+                                    // Memanggil fungsi baru yang HANYA menyimpan ke tabel user_apps di Supabase
+                                    viewModel.addNewAppToCatalogOnly(
+                                        context = context,
                                         name = appName,
-                                        price = cleanPrice,
-                                        currency = appCurrency.ifBlank { "IDR" },
-                                        billingCycle = appCycle,
-                                        paymentMethod = appPaymentMethod,
-                                        nextPaymentDate = appDate.ifBlank { "2026-05-19" },
                                         imageUri = selectedImageUri
                                     )
                                     showAppDialog = false

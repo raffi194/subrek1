@@ -82,4 +82,7 @@ interface SubscriptionDao {
 
     @Query("SELECT * FROM local_apps")
     fun getCustomApps(): Flow<List<LocalAppEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertApps(apps: List<LocalAppEntity>)
 }
